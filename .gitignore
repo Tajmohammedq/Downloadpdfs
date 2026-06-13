@@ -1,0 +1,20 @@
+# Java build output
+out/
+*.class
+
+# Downloaded files
+downloads/
+*.pdf
+
+# Curl and request debugging artifacts
+curl_headers.txt
+curl_simple_headers.txt
+curl_cookie_headers.txt
+
+# IDE files
+.idea/
+*.iml
+
+# OS files
+Thumbs.db
+Desktop.ini
