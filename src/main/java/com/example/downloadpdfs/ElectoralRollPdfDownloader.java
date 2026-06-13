@@ -45,18 +45,21 @@ public final class ElectoralRollPdfDownloader {
     }
 
     public static void main(String[] args) {
-
         ApplicationOptions options = parseArguments(args);
+        run(options);
+    }
+
+    public static void run(ApplicationOptions options) {
         Path outputDirectory = options.outputDirectory();
         boolean multithreaded = options.multithreaded();
-        LOGGER.log(Level.SEVERE,"File location ="+ DEFAULT_OUTPUT_DIRECTORY);
-        LOGGER.log(Level.SEVERE,"Output directory ="+ outputDirectory);
+        LOGGER.info(() -> "Configured default location: " + DEFAULT_OUTPUT_DIRECTORY);
+        LOGGER.info(() -> "Resolved output directory: " + outputDirectory);
 
         try {
             createDirectoryIfNeeded(outputDirectory);
         } catch (IOException e) {
             LOGGER.log(Level.SEVERE, "Unable to create output directory: " + outputDirectory, e);
-            return;
+            throw new IllegalStateException("Unable to create output directory: " + outputDirectory, e);
         }
 
         HttpClient httpClient = createHttpClient();
@@ -70,6 +73,10 @@ public final class ElectoralRollPdfDownloader {
         printSummary(summary);
     }
 
+    public static ApplicationOptions optionsForDirectory(Path outputDirectory) {
+        return new ApplicationOptions(outputDirectory.toAbsolutePath().normalize(), false, Optional.empty(), Optional.empty());
+    }
+
     private static HttpClient createHttpClient() {
         return HttpClient.newBuilder()
                 .connectTimeout(REQUEST_TIMEOUT)
@@ -78,7 +85,7 @@ public final class ElectoralRollPdfDownloader {
                 .build();
     }
 
-    private static ApplicationOptions parseArguments(String[] args) {
+    static ApplicationOptions parseArguments(String[] args) {
         Path outputDirectory = Path.of(DEFAULT_OUTPUT_DIRECTORY).toAbsolutePath().normalize();
         boolean multithreaded = false;
         Integer singlePart = null;
@@ -128,7 +135,7 @@ public final class ElectoralRollPdfDownloader {
         for (int part = START_PART; part <= END_PART; part++) {
             summary.incrementAttempted();
             DownloadResult result = downloadSinglePdf(httpClient, outputDirectory, part, cookieHeader);
-            summary.record(result);
+            summary.record(result.success());
         }
 
         return summary;
@@ -188,7 +195,7 @@ public final class ElectoralRollPdfDownloader {
             Optional<String> cookieHeader) {
         DownloadSummary summary = new DownloadSummary();
         summary.incrementAttempted();
-        summary.record(downloadSinglePdf(httpClient, outputDirectory, part, cookieHeader));
+        summary.record(downloadSinglePdf(httpClient, outputDirectory, part, cookieHeader).success());
         return summary;
     }
 
@@ -286,49 +293,10 @@ public final class ElectoralRollPdfDownloader {
         }
     }
 
-    private record ApplicationOptions(
+    public record ApplicationOptions(
             Path outputDirectory,
             boolean multithreaded,
             Optional<Integer> singlePart,
             Optional<String> cookieHeader) {
-    }
-
-    private static final class DownloadSummary {
-        private int totalAttempted;
-        private int successfulDownloads;
-        private int failedDownloads;
-
-        private DownloadSummary() {
-        }
-
-        private DownloadSummary(int totalAttempted, int successfulDownloads, int failedDownloads) {
-            this.totalAttempted = totalAttempted;
-            this.successfulDownloads = successfulDownloads;
-            this.failedDownloads = failedDownloads;
-        }
-
-        private void incrementAttempted() {
-            totalAttempted++;
-        }
-
-        private void record(DownloadResult result) {
-            if (result.success()) {
-                successfulDownloads++;
-            } else {
-                failedDownloads++;
-            }
-        }
-
-        private int totalAttempted() {
-            return totalAttempted;
-        }
-
-        private int successfulDownloads() {
-            return successfulDownloads;
-        }
-
-        private int failedDownloads() {
-            return failedDownloads;
-        }
     }
 }
